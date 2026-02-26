@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>抽签 - 古风诗签</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+
+  <!-- 中文衬线字体（接近毛笔/宋体风格） -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap">
+
+  <!-- 用于导出签图 -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      font-family: "Noto Serif SC", "STKaiti", "KaiTi", "STSong", "Songti SC", serif;
+      background-color: #121012;
+      background-image:
+        radial-gradient(circle at 0 0, rgba(255,255,255,0.05), transparent 55%),
+        radial-gradient(circle at 100% 100%, rgba(255,255,255,0.04), transparent 55%);
+      color: #3b2b21;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 16px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .title {
+      font-size: 26px;
+      letter-spacing: 0.4em;
+      text-indent: 0.4em;
+      text-align: center;
+      margin-bottom: 10px;
+      color: #f7e3c0;
+    }
+
+    .main {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      background: #f5ecd8;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.03),
+          rgba(0, 0, 0, 0.03) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+      border-radius: 18px;
+      box-shadow:
+        0 12px 30px rgba(0,0,0,0.55),
+        0 0 0 1px rgba(120, 60, 20, 0.7);
+      padding-bottom: 16px;
+    }
+
+    /* 顶部签筒区域（装饰） */
+    .lot-drawer {
+      margin-top: 4px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .tub {
+      width: 82%;
+      max-width: 340px;
+      height: 110px;
+      border-radius: 18px 18px 10px 10px;
+      background: linear-gradient(to bottom, #d29a4a, #9b5023);
+      position: relative;
+      box-shadow:
+        0 4px 8px rgba(0, 0, 0, 0.18),
+        inset 0 -4px 6px rgba(69, 39, 20, 0.45);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      padding-bottom: 8px;
+    }
+
+    /* 初始只保留按钮，可按需再打开签筒 */
+    .tub {
+      display: none;
+    }
+
+    .tub::before {
+      content: "";
+      position: absolute;
+      inset: 6px 10px;
+      border-radius: 16px 16px 8px 8px;
+      border: 1px solid rgba(93, 53, 28, 0.3);
+      pointer-events: none;
+    }
+
+    .sticks {
+      display: flex;
+      gap: 4px;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .stick {
+      width: 12px;
+      height: 58px;
+      background: #f7ead6;
+      background-image:
+        repeating-linear-gradient(
+          90deg,
+          rgba(0, 0, 0, 0.03),
+          rgba(0, 0, 0, 0.03) 2px,
+          transparent 2px,
+          transparent 4px
+        );
+      border-radius: 6px 6px 2px 2px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+      border: 1px solid rgba(102, 72, 51, 0.38);
+      transform-origin: bottom center;
+      transform: translateY(-6px) rotate(var(--angle, 0deg));
+    }
+
+    .stick:nth-child(odd) {
+      height: 70px;
+    }
+
+    .stick:nth-child(3n) {
+      height: 65px;
+    }
+
+    .stick::after {
+      content: "签";
+      display: block;
+      font-size: 10px;
+      text-align: center;
+      color: #7b4b2a;
+      transform: rotate(-90deg);
+      transform-origin: center;
+      margin-top: 16px;
+    }
+
+    .draw-btn {
+      margin-top: 10px;
+      padding: 8px 28px;
+      font-size: 15px;
+      letter-spacing: 0.2em;
+      text-indent: 0.2em;
+      border-radius: 999px;
+      border: 1px solid #c93f2d;
+      background: linear-gradient(to bottom, #f4d1a3, #e29a55);
+      color: #4a210f;
+      box-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .draw-btn:active {
+      transform: translateY(1px);
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.18),
+        inset 0 0 0 rgba(255, 255, 255, 0.7);
+    }
+
+    /* 抽出的签卡片区域（带翻转） */
+    .card-wrapper {
+      margin-top: 22px;
+      width: 100%;
+      max-width: 380px;
+      perspective: 1200px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 260px;
+    }
+
+    .card {
+      width: 56%;
+      max-width: 240px;
+      min-width: 170px;
+      height: 320px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.7s ease;
+      cursor: pointer;
+    }
+
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 18px;
+      background-color: #faf3e4;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.02),
+          rgba(0, 0, 0, 0.02) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+      box-shadow:
+        0 10px 18px rgba(0, 0, 0, 0.22),
+        inset 0 0 0 1px rgba(101, 70, 47, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 26px 18px 22px;
+    }
+
+    .card-face::before {
+      content: "";
+      position: absolute;
+      inset: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(120, 82, 52, 0.35);
+      pointer-events: none;
+    }
+
+    .card-face.back {
+      transform: rotateY(180deg);
+      background-color: #f8efe0;
+    }
+
+    .fortune-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      font-size: 22px;
+      font-weight: 700;
+      color: #7b2b1a;
+      letter-spacing: 0.28em;
+      text-indent: 0.28em;
+    }
+
+    .card-label {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      font-size: 12px;
+      color: #8c6441;
+      letter-spacing: 0.25em;
+      text-indent: 0.25em;
+    }
+
+    .poem-text {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-size: 18px;
+      line-height: 1.6;
+      letter-spacing: 0.22em;
+      text-align: center;
+      color: #3b2417;
+    }
+
+    .poem-meta {
+      margin-top: 10px;
+      writing-mode: horizontal-tb;
+      text-align: center;
+      color: #8b684a;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .poem-meta-top {
+      letter-spacing: 0.16em;
+      text-indent: 0.16em;
+    }
+
+    .poem-meta-bottom {
+      margin-top: 2px;
+      letter-spacing: 0.12em;
+      text-indent: 0.12em;
+    }
+
+    .explain-text {
+      font-size: 14px;
+      text-align: left;
+      line-height: 1.7;
+      color: #3d2b1a;
+      overflow-y: auto;
+      padding: 0 4px;
+    }
+
+    .hint {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #a38260;
+      text-align: center;
+    }
+
+    .footer {
+      margin-top: 10px;
+      font-size: 10px;
+      color: #b39776;
+      text-align: center;
+    }
+
+    /* 导出用的隐藏签图区域（完整包含诗句+吉凶+解释） */
+    .export-area {
+      position: absolute;
+      top: -9999px;
+      left: -9999px;
+      width: 320px;
+      padding: 16px 12px 18px;
+      background-color: #f5ecd8;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.03),
+          rgba(0, 0, 0, 0.03) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at 0 0, rgba(255,255,255,0.7), transparent 60%),
+        radial-gradient(circle at 100% 100%, rgba(255,255,255,0.7), transparent 60%);
+    }
+
+    .export-card {
+      width: 100%;
+      min-height: 260px;
+      border-radius: 16px;
+      background-color: #f9f0dd;
+      background-image:
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 0, 0, 0.02),
+          rgba(0, 0, 0, 0.02) 1px,
+          transparent 1px,
+          transparent 3px
+        );
+      box-shadow:
+        0 6px 10px rgba(0, 0, 0, 0.18),
+        inset 0 0 0 1px rgba(101, 70, 47, 0.45);
+      padding: 16px 14px;
+      position: relative;
+    }
+
+    .export-inner {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid rgba(120, 82, 52, 0.4);
+      padding: 16px 12px 12px;
+    }
+
+    .export-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #8b6545;
+    }
+
+    .export-fortune {
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(139, 64, 42, 0.6);
+      background: radial-gradient(circle at 30% 0, #fdf2de, #f1c9a2);
+      color: #7b2b1a;
+      letter-spacing: 0.25em;
+      text-indent: 0.25em;
+    }
+
+    .export-poem {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      font-size: 18px;
+      line-height: 1.7;
+      letter-spacing: 0.22em;
+      text-align: center;
+      color: #3b2417;
+      margin: 8px auto 10px;
+      min-height: 120px;
+    }
+
+    .export-from {
+      font-size: 12px;
+      color: #8b684a;
+      text-align: center;
+      margin-bottom: 10px;
+      letter-spacing: 0.15em;
+      text-indent: 0.15em;
+    }
+
+    .export-explain {
+      font-size: 13px;
+      line-height: 1.7;
+      color: #3d2b1a;
+      text-align: left;
+    }
+
+    .image-preview {
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .image-preview-title {
+      font-size: 11px;
+      color: #a38260;
+      margin-bottom: 6px;
+    }
+
+    .image-preview img {
+      max-width: 80%;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    }
+
+    /* 防止过高屏幕拉伸：让内容保持中间 */
+    @media (min-height: 720px) {
+      .app {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="title">抽签</div>
+
+    <div class="main">
+      <div class="lot-drawer">
+        <div class="tub">
+          <div class="sticks">
+            <div class="stick" style="--angle:-6deg;"></div>
+            <div class="stick" style="--angle:-2deg;"></div>
+            <div class="stick" style="--angle:1deg;"></div>
+            <div class="stick" style="--angle:4deg;"></div>
+            <div class="stick" style="--angle:-3deg;"></div>
+            <div class="stick" style="--angle:2deg;"></div>
+          </div>
+        </div>
+        <button class="draw-btn" id="drawBtn">抽 一 签</button>
+      </div>
+
+      <!-- 抽出后才显示的内容区域 -->
+      <div id="contentArea" style="display:none; width:100%; display:flex; flex-direction:column; align-items:center; margin-top:10px;">
+        <!-- 抽出的签：可翻转 -->
+        <div class="card-wrapper" id="cardWrapper">
+          <div class="card" id="lotCard">
+            <!-- 正面：古诗 -->
+            <div class="card-face front">
+              <div class="fortune-badge" id="fortuneBadge">待 抽</div>
+              <div class="card-label">诗 签</div>
+              <div class="poem-text" id="poemText">
+                初次使用，可先抽签
+              </div>
+              <div class="poem-meta">
+                <div class="poem-meta-top" id="poemMetaTop">诗人 / 朝代</div>
+                <div class="poem-meta-bottom" id="poemMetaBottom">诗名 / 出处</div>
+              </div>
+            </div>
+            <!-- 背面：解释 -->
+            <div class="card-face back">
+              <div class="card-label">解 签</div>
+              <div class="explain-text" id="poemExplain">
+                抽得签后，轻点签牌可翻转查看解签内容。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hint">轻点签牌可翻面 · 长按签牌生成图片</div>
+
+        <!-- 用于导出图片的隐藏签图区域 -->
+        <div id="exportArea" class="export-area">
+          <div class="export-card">
+            <div class="export-inner">
+              <div class="export-title-row">
+                <span>古风诗签</span>
+                <span class="export-fortune" id="exportFortune">待 抽</span>
+              </div>
+              <div class="export-poem" id="exportPoem">初次使用，可先抽签</div>
+              <div class="export-from" id="exportFrom">轻点按钮以抽签</div>
+              <div class="export-explain" id="exportExplain">
+                抽得签后，可在此生成完整签图并长按保存。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 导出后展示图片，方便手机长按保存 -->
+        <div class="image-preview" id="imagePreviewContainer" style="display:none;">
+          <div class="image-preview-title">已生成签图，手机可长按下方图片保存</div>
+          <img id="imagePreview" alt="抽签生成图片预览" />
+        </div>
+
+        <div class="footer">诗句来自 modelscope 古诗文数据集</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 吉凶说明
+    const fortuneTypes = [
+      "上 吉",
+      "大 吉",
+      "中 吉",
+      "小 吉",
+      "平 安",
+      "小 凶",
+      "大 凶"
+    ];
+
+    const fortuneExplainByType = {
+      "上 吉": "此签多主时来运转、诸事顺遂。谋事有成、婚姻和合、财路通达，宜及时把握良机，不可懈怠拖延。",
+      "大 吉": "此签为大吉之象，百事向好。多主名利双收、家宅兴隆、身心安泰，惟当戒骄保慎，以免福极反损。",
+      "中 吉": "此签示人：大事无忧，小事或有波折。多主稳中有升、渐进之机，宜安守本分，缓图远虑。",
+      "小 吉": "此签多应小喜小成。凡事不必强求，可得意外之乐，宜心态平和，顺势而行。",
+      "平 安": "此签主平稳安然，虽无大起，亦少大落。适宜修身养性、打好根基，为后续发展蓄力。",
+      "小 凶": "此签示人行路多坎，然祸未至极。多为提醒之象，宜谨言慎行，收敛锋芒，可逢小阻而免大害。",
+      "大 凶": "此签预示当下局势多阻逆。宜暂避锋芒，诸事从简，从长计议，能退一步，反得转机。"
+    };
+
+    // 从本地 poet.tang.1000.json、poet.song.1000.json 加载真实诗文
+    const lots = [];
+    let dataLoaded = false;
+    let currentLot = null;
+    let remainingIndices = [];
+
+    // 简单繁转简映射（常见字），不能保证 100% 覆盖
+    const simpleMap = {
+      "風": "风", "雲": "云", "學": "学", "畫": "画", "詩": "诗", "書": "书",
+      "時": "时", "無": "无", "國": "国", "東": "东", "萬": "万", "長": "长",
+      "歲": "岁", "陽": "阳", "陰": "阴", "雜": "杂", "樓": "楼", "馬": "马",
+      "車": "车", "門": "门", "雁": "雁", "島": "岛", "灣": "湾", "聲": "声",
+      "語": "语", "夢": "梦", "鄉": "乡", "舊": "旧", "靜": "静", "愛": "爱",
+      "歸": "归", "開": "开", "關": "关", "樂": "乐", "魚": "鱼", "鳥": "鸟",
+      "燈": "灯", "鄰": "邻", "親": "亲", "處": "处", "裏": "里", "裏": "里",
+      "廣": "广", "頭": "头", "傷": "伤", "體": "体", "萬": "万", "畫": "画",
+      "觀": "观", "臺": "台", "階": "阶", "館": "馆"
+    };
+
+    function toSimplified(str) {
+      return str.replace(/./g, ch => simpleMap[ch] || ch);
+    }
+
+    async function loadLotsFromJson() {
+      if (dataLoaded) return;
+
+      async function loadOne(path, dynastyLabel) {
+        const res = await fetch(path);
+        const arr = await res.json();
+        arr.forEach((item, idx) => {
+          const author = toSimplified(item.author || "");
+          const title = toSimplified(item.title || "");
+          const paragraphs = Array.isArray(item.paragraphs) ? item.paragraphs : [];
+          if (!paragraphs.length) return;
+
+          // 每次只取一行，并转为简体（保留标点用于断句）
+          const rawLine = paragraphs[Math.floor(Math.random() * paragraphs.length)] || "";
+          const text = toSimplified(String(rawLine).trim());
+          if (!text) return;
+          const fortune = fortuneTypes[(lots.length + idx) % fortuneTypes.length];
+          const from = `【${dynastyLabel}】${author}《${title}》`;
+
+          lots.push({
+            text,
+            from,
+            fortune,
+            explain:
+              toSimplified(fortuneExplainByType[fortune] ||
+              "此签取意于古诗之境，宜静心体会其中起伏进退之机。"
+              )
+          });
+        });
+      }
+
+      await Promise.all([
+        loadOne("poet.tang.1000.json", "唐"),
+        loadOne("poet.song.1000.json", "宋")
+      ]);
+
+      remainingIndices = lots.map((_, i) => i);
+      dataLoaded = true;
+    }
+
+    const drawBtn = document.getElementById("drawBtn");
+    const contentArea = document.getElementById("contentArea");
+    const card = document.getElementById("lotCard");
+    const fortuneBadge = document.getElementById("fortuneBadge");
+    const poemText = document.getElementById("poemText");
+    const poemMetaTop = document.getElementById("poemMetaTop");
+    const poemMetaBottom = document.getElementById("poemMetaBottom");
+    const poemExplain = document.getElementById("poemExplain");
+    const exportArea = document.getElementById("exportArea");
+    const exportFortune = document.getElementById("exportFortune");
+    const exportPoem = document.getElementById("exportPoem");
+    const exportFrom = document.getElementById("exportFrom");
+    const exportExplain = document.getElementById("exportExplain");
+    const imagePreviewContainer = document.getElementById("imagePreviewContainer");
+    const imagePreview = document.getElementById("imagePreview");
+
+    // 根据容器高度自动缩放字体，保证签面整齐美观
+    function fitText(el, maxSize, minSize) {
+      if (!el) return;
+      const parent = el.parentElement || el;
+      let size = maxSize;
+      el.style.fontSize = maxSize + "px";
+      for (; size >= minSize; size--) {
+        el.style.fontSize = size + "px";
+        if (el.scrollHeight <= parent.clientHeight) {
+          break;
+        }
+      }
+    }
+
+    function parseMeta(fromStr) {
+      // 期望格式示例：【唐】王维《终南别业》
+      const m = fromStr && fromStr.match(/【(.+?)】(.+?)《(.+?)》/);
+      if (!m) {
+        return {
+          dynasty: "",
+          poet: "",
+          title: fromStr || "",
+          source: fromStr || ""
+        };
+      }
+      return {
+        dynasty: m[1] || "",
+        poet: m[2] || "",
+        title: m[3] || "",
+        source: fromStr
+      };
+    }
+
+    function pickNextIndex() {
+      if (remainingIndices.length === 0) {
+        remainingIndices = lots.map((_, index) => index);
+      }
+      const rand = Math.floor(Math.random() * remainingIndices.length);
+      const [idx] = remainingIndices.splice(rand, 1);
+      return idx;
+    }
+
+    function applyCurrentLotToCard() {
+      if (!currentLot) return;
+
+      const formatPoem = (text) => {
+        if (!text) return "";
+        const simplified = toSimplified(text);
+        // 在每句诗的断句处换行（逗号、顿号、句号、问号、叹号、分号）
+        return simplified
+          .replace(/，/g, "，<br>")
+          .replace(/、/g, "、<br>")
+          .replace(/,/g, "，<br>")
+          .replace(/[。！？；]/g, m => m + "<br>");
+      };
+
+      poemText.innerHTML = formatPoem(currentLot.text);
+
+      const meta = parseMeta(currentLot.from);
+      poemMetaTop.textContent =
+        meta.dynasty && meta.poet
+          ? meta.dynasty + " · " + meta.poet
+          : (meta.source || "");
+      poemMetaBottom.textContent = meta.title ? "《" + meta.title + "》" : "";
+      poemExplain.textContent = currentLot.explain;
+      fortuneBadge.textContent = currentLot.fortune;
+
+      fitText(poemText, 22, 14);
+    }
+
+    async function drawLot() {
+      if (!dataLoaded) {
+        await loadLotsFromJson();
+      }
+
+      const index = pickNextIndex();
+      currentLot = lots[index];
+
+      card.classList.remove("flipped");
+
+      if (contentArea && contentArea.style.display === "none") {
+        contentArea.style.display = "flex";
+      }
+
+      // 快速翻页感的抽签动画：原地快速翻转几次
+      const animation = card.animate(
+        [
+          { transform: "rotateY(0deg)", opacity: 1 },
+          { transform: "rotateY(150deg)", opacity: 1 },
+          { transform: "rotateY(300deg)", opacity: 1 },
+          { transform: "rotateY(360deg)", opacity: 1 }
+        ],
+        {
+          duration: 600,
+          easing: "ease-in-out"
+        }
+      );
+
+      animation.onfinish = () => {
+        applyCurrentLotToCard();
+      };
+    }
+
+    function toggleFlip() {
+      card.classList.toggle("flipped");
+    }
+
+    async function saveAsImage() {
+      try {
+        if (!currentLot) {
+          await drawLot();
+        }
+
+        const meta = parseMeta(currentLot.from);
+        exportFortune.textContent = currentLot.fortune;
+        const formatted = toSimplified(currentLot.text || "")
+          .replace(/，/g, "，<br>")
+          .replace(/、/g, "、<br>")
+          .replace(/,/g, "，<br>")
+          .replace(/[。！？；]/g, m => m + "<br>");
+        exportPoem.innerHTML = formatted;
+        exportFrom.textContent = [
+          meta.dynasty ? "朝代：" + meta.dynasty : "",
+          meta.poet ? "诗人：" + meta.poet : "",
+          meta.title ? "诗名：《" + meta.title + "》" : ""
+        ].filter(Boolean).join(" · ");
+        exportExplain.textContent = currentLot.explain;
+
+        fitText(exportPoem, 22, 14);
+
+        await new Promise(resolve => setTimeout(resolve, 40));
+
+        const canvas = await html2canvas(exportArea, {
+          backgroundColor: null,
+          scale: window.devicePixelRatio || 2
+        });
+
+        const dataUrl = canvas.toDataURL("image/png");
+        const link = document.createElement("a");
+        const title = currentLot ? currentLot.text.slice(0, 8) : "古风抽签";
+        link.download = title + "_签图.png";
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        imagePreview.src = dataUrl;
+        imagePreviewContainer.style.display = "block";
+      } catch (e) {
+        alert("保存图片时出现问题，可稍后再试。");
+        console.error(e);
+      }
+    }
+
+    drawBtn.addEventListener("click", drawLot);
+
+    // 轻点翻面，长按保存图片
+    let pressTimer = null;
+    let longPressTriggered = false;
+
+    function startPress() {
+      longPressTriggered = false;
+      if (pressTimer !== null) {
+        clearTimeout(pressTimer);
+      }
+      pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        saveAsImage();
+      }, 700);
+    }
+
+    function cancelPress() {
+      if (pressTimer !== null) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    }
+
+    card.addEventListener("click", () => {
+      if (!longPressTriggered) {
+        toggleFlip();
+      }
+    });
+
+    card.addEventListener("mousedown", startPress);
+    card.addEventListener("mouseup", cancelPress);
+    card.addEventListener("mouseleave", cancelPress);
+    card.addEventListener("touchstart", startPress);
+    card.addEventListener("touchend", cancelPress);
+  </script>
+</body>
+</html>
